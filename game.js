@@ -25,6 +25,11 @@
     east: { state: 'red', yellowTimer: 0 }     // Controls westbound traffic (from right)
   };
 
+  const DIRECTIONS = ['north', 'south', 'west', 'east'];
+  const CAR_COLORS = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#e9c46a', '#a8dadc'];
+  const cars = [];
+  let spawnTimer = 0.6;
+
   // Road geometry derived from current viewport
   function getRoadLayout() {
     const cx = viewWidth / 2;
@@ -226,6 +231,81 @@
     }
   }
 
+  function spawnCar() {
+    const dir = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
+    const { cx, cy, halfRoad } = getRoadLayout();
+    const laneOffset = halfRoad / 2;
+    const length = 34;
+    const width = 18;
+    const speed = 115 + Math.random() * 25;
+    const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+
+    let x, y, vx, vy;
+    switch (dir) {
+      case 'north': // Top -> moving down
+        x = cx - laneOffset;
+        y = -length;
+        vx = 0;
+        vy = 1;
+        break;
+      case 'south': // Bottom -> moving up
+        x = cx + laneOffset;
+        y = viewHeight + length;
+        vx = 0;
+        vy = -1;
+        break;
+      case 'west': // Left -> moving right
+        x = -length;
+        y = cy + laneOffset;
+        vx = 1;
+        vy = 0;
+        break;
+      case 'east': // Right -> moving left
+        x = viewWidth + length;
+        y = cy - laneOffset;
+        vx = -1;
+        vy = 0;
+        break;
+    }
+
+    // Avoid spawning on top of another car in the same lane
+    const minSpawnGap = length * 1.8;
+    for (const car of cars) {
+      if (car.dir === dir && Math.hypot(car.x - x, car.y - y) < minSpawnGap) {
+        return;
+      }
+    }
+
+    cars.push({ dir, x, y, vx, vy, length, width, speed, color });
+  }
+
+  function drawCars() {
+    for (const car of cars) {
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(Math.atan2(car.vy, car.vx));
+
+      // Car body (oriented along +x)
+      ctx.fillStyle = car.color;
+      ctx.beginPath();
+      ctx.roundRect(-car.length / 2, -car.width / 2, car.length, car.width, 5);
+      ctx.fill();
+
+      // Windshield
+      ctx.fillStyle = '#1d2d44';
+      ctx.beginPath();
+      ctx.roundRect(2, -car.width / 2 + 3, 8, car.width - 6, 2);
+      ctx.fill();
+
+      // Headlights
+      ctx.fillStyle = '#fff3b0';
+      ctx.fillRect(car.length / 2 - 2, -car.width / 2 + 2, 2, 4);
+      ctx.fillRect(car.length / 2 - 2, car.width / 2 - 6, 2, 4);
+
+      ctx.restore();
+    }
+  }
+
   function update(dt) {
     for (const dir of Object.keys(trafficLights)) {
       const light = trafficLights[dir];
@@ -237,10 +317,35 @@
         }
       }
     }
+
+    // Spawn cars periodically
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnCar();
+      spawnTimer = 1.0 + Math.random() * 0.9;
+    }
+
+    // Move cars and remove off-screen ones
+    const margin = 60;
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const car = cars[i];
+      car.x += car.vx * car.speed * dt;
+      car.y += car.vy * car.speed * dt;
+
+      if (
+        car.x < -margin ||
+        car.x > viewWidth + margin ||
+        car.y < -margin ||
+        car.y > viewHeight + margin
+      ) {
+        cars.splice(i, 1);
+      }
+    }
   }
 
   function render() {
     drawIntersection();
+    drawCars();
     drawTrafficLights();
   }
 
