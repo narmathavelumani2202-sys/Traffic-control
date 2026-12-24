@@ -37,7 +37,16 @@
       minSpeed: 85,
       maxSpeed: 105,
       minSpawnInterval: 1.8,
-      maxSpawnInterval: 2.8
+      maxSpawnInterval: 2.8,
+      timeLimit: null
+    },
+    2: {
+      targetCars: 25,
+      minSpeed: 125,
+      maxSpeed: 155,
+      minSpawnInterval: 0.9,
+      maxSpawnInterval: 1.5,
+      timeLimit: 90
     }
   };
 
@@ -48,6 +57,7 @@
   let targetCars = LEVEL_CONFIG[1].targetCars;
   let elapsedTime = 0;
   let gameState = 'start'; // 'start' | 'playing' | 'won' | 'lost'
+  let loseReason = 'collision'; // 'collision' | 'timeout'
 
   // Road geometry derived from current viewport
   function getRoadLayout() {
@@ -221,17 +231,22 @@
     }
   }
 
-  function resetGame() {
+  function startLevel(nextLevel) {
+    level = nextLevel;
+    targetCars = LEVEL_CONFIG[level].targetCars;
     cars.length = 0;
     crashEffects.length = 0;
     trafficLights.north = { state: 'green', yellowTimer: 0 };
     trafficLights.south = { state: 'green', yellowTimer: 0 };
     trafficLights.west = { state: 'red', yellowTimer: 0 };
     trafficLights.east = { state: 'red', yellowTimer: 0 };
-    score = 0;
+    if (nextLevel === 1) {
+      score = 0;
+    }
     carsPassed = 0;
     elapsedTime = 0;
     spawnTimer = 0.6;
+    loseReason = 'collision';
     gameState = 'playing';
   }
 
@@ -267,7 +282,13 @@
         y >= btn.y &&
         y <= btn.y + btn.h
       ) {
-        resetGame();
+        if (gameState === 'start') {
+          startLevel(1);
+        } else if (gameState === 'won') {
+          startLevel(level === 1 ? 2 : 1);
+        } else {
+          startLevel(level);
+        }
       }
       return;
     }
@@ -454,6 +475,7 @@
         if (overlaps) {
           a.crashed = true;
           b.crashed = true;
+          loseReason = 'collision';
           gameState = 'lost';
           crashEffects.push({
             x: (a.x + b.x) / 2,
@@ -523,11 +545,16 @@
     ctx.fill();
     ctx.stroke();
 
+    const cfg = LEVEL_CONFIG[level];
+    const displayTime = cfg.timeLimit
+      ? Math.max(0, cfg.timeLimit - elapsedTime)
+      : elapsedTime;
+
     const items = [
       { label: 'SCORE', value: String(score) },
       { label: 'PASSED', value: `${carsPassed}/${targetCars}` },
       { label: 'LEVEL', value: String(level) },
-      { label: 'TIME', value: formatTime(elapsedTime) }
+      { label: 'TIME', value: formatTime(displayTime) }
     ];
 
     const colWidth = barWidth / items.length;
@@ -611,17 +638,29 @@
       ctx.fillText('Tap lights to keep cars moving safely.', viewWidth / 2, btn.cardY + 86);
       ctx.fillText(`Pass ${targetCars} cars without a collision!`, viewWidth / 2, btn.cardY + 108);
     } else {
+      const title = isWin
+        ? level === 1
+          ? 'Level 1 Complete!'
+          : 'You Win!'
+        : loseReason === 'timeout'
+          ? "Time's Up!"
+          : 'Collision!';
+
+      const subtitle = isWin
+        ? level === 1
+          ? `${targetCars} cars passed safely`
+          : 'All levels complete!'
+        : loseReason === 'timeout'
+          ? `Passed ${carsPassed}/${targetCars} cars in time`
+          : 'A crash occurred at the intersection';
+
       ctx.fillStyle = isWin ? '#34c759' : '#ff3b30';
       ctx.font = '700 26px system-ui, -apple-system, sans-serif';
-      ctx.fillText(isWin ? 'Level Complete!' : 'Collision!', viewWidth / 2, btn.cardY + 44);
+      ctx.fillText(title, viewWidth / 2, btn.cardY + 44);
 
       ctx.fillStyle = '#d0d7de';
       ctx.font = '500 14px system-ui, -apple-system, sans-serif';
-      ctx.fillText(
-        isWin ? `${targetCars} cars passed safely` : 'A crash occurred at the intersection',
-        viewWidth / 2,
-        btn.cardY + 80
-      );
+      ctx.fillText(subtitle, viewWidth / 2, btn.cardY + 80);
 
       ctx.fillStyle = '#9aa5b1';
       ctx.font = '600 13px system-ui, -apple-system, sans-serif';
@@ -632,7 +671,15 @@
       );
     }
 
-    // Start / Restart button
+    // Start / Next Level / Restart button
+    const btnLabel = isStart
+      ? 'Start Game'
+      : isWin
+        ? level === 1
+          ? 'Next Level'
+          : 'Play Again'
+        : 'Restart';
+
     ctx.fillStyle = isStart ? '#2a9d8f' : isWin ? '#34c759' : '#ff3b30';
     ctx.beginPath();
     ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 8);
@@ -640,7 +687,7 @@
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 15px system-ui, -apple-system, sans-serif';
-    ctx.fillText(isStart ? 'Start Game' : 'Restart', viewWidth / 2, btn.y + btn.h / 2);
+    ctx.fillText(btnLabel, viewWidth / 2, btn.y + btn.h / 2);
 
     ctx.restore();
   }
@@ -656,6 +703,13 @@
     if (gameState !== 'playing') return;
 
     elapsedTime += dt;
+
+    const levelCfg = LEVEL_CONFIG[level];
+    if (levelCfg.timeLimit && elapsedTime >= levelCfg.timeLimit) {
+      loseReason = 'timeout';
+      gameState = 'lost';
+      return;
+    }
     for (const dir of Object.keys(trafficLights)) {
       const light = trafficLights[dir];
       if (light.state === 'yellow') {
