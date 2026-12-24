@@ -59,6 +59,12 @@
   let gameState = 'start'; // 'start' | 'playing' | 'won' | 'lost'
   let loseReason = 'collision'; // 'collision' | 'timeout'
 
+  // Level 2 dynamic lane closure state
+  let closedDir = null;
+  let pendingClosedDir = null;
+  let laneEventTimer = 25;
+  let laneWarningTimer = 0;
+
   // Road geometry derived from current viewport
   function getRoadLayout() {
     const cx = viewWidth / 2;
@@ -247,6 +253,10 @@
     elapsedTime = 0;
     spawnTimer = 0.6;
     loseReason = 'collision';
+    closedDir = null;
+    pendingClosedDir = null;
+    laneEventTimer = 25;
+    laneWarningTimer = 0;
     gameState = 'playing';
   }
 
@@ -318,7 +328,12 @@
   }
 
   function spawnCar() {
-    const dir = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
+    const openDirs = DIRECTIONS.filter(
+      (d) => d !== closedDir && d !== pendingClosedDir
+    );
+    if (openDirs.length === 0) return;
+
+    const dir = openDirs[Math.floor(Math.random() * openDirs.length)];
     const { cx, cy, halfRoad } = getRoadLayout();
     const laneOffset = halfRoad / 2;
     const length = 34;
@@ -606,6 +621,64 @@
     ctx.restore();
   }
 
+  function drawLaneClosure() {
+    if (level !== 2) return;
+    const layout = getRoadLayout();
+    const { cx, cy, halfRoad, stopOffset } = layout;
+
+    // Draw warning banner during 3-second countdown
+    if (pendingClosedDir && laneWarningTimer > 0) {
+      const secs = Math.ceil(laneWarningTimer);
+      const boxW = Math.min(viewWidth - 24, 360);
+      const boxH = 32;
+      const x = (viewWidth - boxW) / 2;
+      const y = 64;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 193, 7, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxW, boxH, 8);
+      ctx.fill();
+
+      ctx.fillStyle = '#181c20';
+      ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        `Warning: ${pendingClosedDir.toUpperCase()} lane shifting in ${secs}s`,
+        viewWidth / 2,
+        y + boxH / 2
+      );
+      ctx.restore();
+    }
+
+    // Draw orange cones/barrier on the closed lane's outer edge
+    if (!closedDir) return;
+    const coneOffset = halfRoad - 10;
+    const conePositions = [];
+
+    for (let i = 0; i < 3; i++) {
+      const dist = stopOffset + 28 + i * 26;
+      if (closedDir === 'north') conePositions.push({ x: cx - coneOffset, y: cy - dist });
+      if (closedDir === 'south') conePositions.push({ x: cx + coneOffset, y: cy + dist });
+      if (closedDir === 'west') conePositions.push({ x: cx - dist, y: cy + coneOffset });
+      if (closedDir === 'east') conePositions.push({ x: cx + dist, y: cy - coneOffset });
+    }
+
+    for (const pos of conePositions) {
+      ctx.save();
+      ctx.fillStyle = '#ff6b00';
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawOverlay() {
     if (gameState === 'playing') return;
 
@@ -710,6 +783,26 @@
       gameState = 'lost';
       return;
     }
+
+    // Level 2: every 25s warn for 3s, then close/shift one lane
+    if (level === 2) {
+      if (laneWarningTimer > 0) {
+        laneWarningTimer -= dt;
+        if (laneWarningTimer <= 0) {
+          closedDir = pendingClosedDir;
+          pendingClosedDir = null;
+          laneWarningTimer = 0;
+        }
+      } else {
+        laneEventTimer -= dt;
+        if (laneEventTimer <= 0) {
+          const candidates = DIRECTIONS.filter((d) => d !== closedDir);
+          pendingClosedDir = candidates[Math.floor(Math.random() * candidates.length)];
+          laneWarningTimer = 3.0;
+          laneEventTimer = 25.0;
+        }
+      }
+    }
     for (const dir of Object.keys(trafficLights)) {
       const light = trafficLights[dir];
       if (light.state === 'yellow') {
@@ -737,6 +830,17 @@
       if (!shouldCarStop(car, layout)) {
         car.x += car.vx * car.speed * dt;
         car.y += car.vy * car.speed * dt;
+
+        // Smoothly shift cars in a closed lane onto the inner detour path
+        if (car.dir === closedDir) {
+          const { cx, cy, halfRoad } = layout;
+          const shiftedOffset = halfRoad * 0.28;
+          const shiftRate = 60 * dt;
+          if (car.dir === 'north') car.x += Math.sign(cx - shiftedOffset - car.x) * Math.min(shiftRate, Math.abs(cx - shiftedOffset - car.x));
+          if (car.dir === 'south') car.x += Math.sign(cx + shiftedOffset - car.x) * Math.min(shiftRate, Math.abs(cx + shiftedOffset - car.x));
+          if (car.dir === 'west') car.y += Math.sign(cy + shiftedOffset - car.y) * Math.min(shiftRate, Math.abs(cy + shiftedOffset - car.y));
+          if (car.dir === 'east') car.y += Math.sign(cy - shiftedOffset - car.y) * Math.min(shiftRate, Math.abs(cy - shiftedOffset - car.y));
+        }
       }
 
       if (
@@ -761,6 +865,7 @@
 
   function render() {
     drawIntersection();
+    drawLaneClosure();
     drawCars();
     drawCrashEffects();
     drawTrafficLights();
