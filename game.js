@@ -134,13 +134,21 @@
   }
 
   function drawTrafficLight(x, y, state) {
-    const w = 22;
-    const h = 54;
+    const w = 24;
+    const h = 58;
     const r = 6;
 
-    // Housing
-    ctx.fillStyle = '#1b1f24';
-    ctx.strokeStyle = '#6c757d';
+    // Pole & base plate
+    ctx.fillStyle = '#495057';
+    ctx.fillRect(x - 3, y + h / 2 - 2, 6, 16);
+    ctx.fillStyle = '#343a40';
+    ctx.beginPath();
+    ctx.roundRect(x - 8, y + h / 2 + 12, 16, 4, 2);
+    ctx.fill();
+
+    // Dark housing box
+    ctx.fillStyle = '#121518';
+    ctx.strokeStyle = '#3e454d';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(x - w / 2, y - h / 2, w, h, 6);
@@ -148,21 +156,34 @@
     ctx.stroke();
 
     const lights = [
-      { key: 'red', dy: -16, on: '#ff3b30', off: '#4a1818' },
-      { key: 'yellow', dy: 0, on: '#ffcc00', off: '#4a3d12' },
-      { key: 'green', dy: 16, on: '#34c759', off: '#164222' }
+      { key: 'red', dy: -17, on: '#ff3b30', off: '#3d1414' },
+      { key: 'yellow', dy: 0, on: '#ffcc00', off: '#3d320d' },
+      { key: 'green', dy: 17, on: '#34c759', off: '#12381c' }
     ];
 
     for (const light of lights) {
       const isActive = state === light.key;
+      const ly = y + light.dy;
+
+      if (isActive) {
+        // Soft outer glow halo
+        const glow = ctx.createRadialGradient(x, ly, r * 0.4, x, ly, r * 2.6);
+        glow.addColorStop(0, light.on + 'aa');
+        glow.addColorStop(1, light.on + '00');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, ly, r * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.save();
       if (isActive) {
         ctx.shadowColor = light.on;
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 14;
       }
       ctx.fillStyle = isActive ? light.on : light.off;
       ctx.beginPath();
-      ctx.arc(x, y + light.dy, r, 0, Math.PI * 2);
+      ctx.arc(x, ly, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
