@@ -19,10 +19,10 @@
 
   // Traffic light states: 'red' | 'yellow' | 'green'
   const trafficLights = {
-    north: { state: 'green' }, // Controls southbound traffic (from top)
-    south: { state: 'green' }, // Controls northbound traffic (from bottom)
-    west: { state: 'red' },    // Controls eastbound traffic (from left)
-    east: { state: 'red' }     // Controls westbound traffic (from right)
+    north: { state: 'green', yellowTimer: 0 }, // Controls southbound traffic (from top)
+    south: { state: 'green', yellowTimer: 0 }, // Controls northbound traffic (from bottom)
+    west: { state: 'red', yellowTimer: 0 },    // Controls eastbound traffic (from left)
+    east: { state: 'red', yellowTimer: 0 }     // Controls westbound traffic (from right)
   };
 
   // Road geometry derived from current viewport
@@ -197,8 +197,46 @@
     }
   }
 
+  function handlePointerDown(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const layout = getRoadLayout();
+
+    // Generous hit area for mobile taps
+    const hitHalfW = 24;
+    const hitHalfH = 40;
+
+    for (const dir of Object.keys(trafficLights)) {
+      const pos = getLightPosition(dir, layout);
+      if (
+        Math.abs(x - pos.x) <= hitHalfW &&
+        Math.abs(y - pos.y) <= hitHalfH
+      ) {
+        const light = trafficLights[dir];
+        if (light.state === 'green') {
+          light.state = 'yellow';
+          light.yellowTimer = 1.0;
+        } else if (light.state === 'red') {
+          light.state = 'green';
+          light.yellowTimer = 0;
+        }
+        break;
+      }
+    }
+  }
+
   function update(dt) {
-    // Game state updates will go here
+    for (const dir of Object.keys(trafficLights)) {
+      const light = trafficLights[dir];
+      if (light.state === 'yellow') {
+        light.yellowTimer -= dt;
+        if (light.yellowTimer <= 0) {
+          light.state = 'red';
+          light.yellowTimer = 0;
+        }
+      }
+    }
   }
 
   function render() {
@@ -222,6 +260,7 @@
     requestAnimationFrame(gameLoop);
   }
 
+  canvas.addEventListener('pointerdown', handlePointerDown);
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
   requestAnimationFrame(gameLoop);
