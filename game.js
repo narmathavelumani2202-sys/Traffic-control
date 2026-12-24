@@ -306,6 +306,48 @@
     }
   }
 
+  function getCarAxisPos(car) {
+    return car.vx !== 0 ? car.x * car.vx : car.y * car.vy;
+  }
+
+  function getStopLineAxisPos(dir, layout) {
+    const { cx, cy, stopOffset } = layout;
+    switch (dir) {
+      case 'north': return cy - stopOffset;
+      case 'south': return -(cy + stopOffset);
+      case 'west':  return cx - stopOffset;
+      case 'east':  return -(cx + stopOffset);
+    }
+  }
+
+  function shouldCarStop(car, layout) {
+    const myPos = getCarAxisPos(car);
+    const frontPos = myPos + car.length / 2;
+
+    // 1. Stop at red or yellow light if not yet past the stop line
+    const lightState = trafficLights[car.dir].state;
+    if (lightState === 'red' || lightState === 'yellow') {
+      const stopPos = getStopLineAxisPos(car.dir, layout);
+      const distToStop = stopPos - frontPos;
+      if (distToStop >= -2 && distToStop <= 10) {
+        return true;
+      }
+    }
+
+    // 2. Queue behind the nearest car ahead in the same lane
+    const minFollowingGap = car.length + 12;
+    for (const other of cars) {
+      if (other === car || other.dir !== car.dir) continue;
+      const otherPos = getCarAxisPos(other);
+      const gap = otherPos - myPos;
+      if (gap > 0 && gap <= minFollowingGap) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function update(dt) {
     for (const dir of Object.keys(trafficLights)) {
       const light = trafficLights[dir];
@@ -326,11 +368,14 @@
     }
 
     // Move cars and remove off-screen ones
+    const layout = getRoadLayout();
     const margin = 60;
     for (let i = cars.length - 1; i >= 0; i--) {
       const car = cars[i];
-      car.x += car.vx * car.speed * dt;
-      car.y += car.vy * car.speed * dt;
+      if (!shouldCarStop(car, layout)) {
+        car.x += car.vx * car.speed * dt;
+        car.y += car.vy * car.speed * dt;
+      }
 
       if (
         car.x < -margin ||
