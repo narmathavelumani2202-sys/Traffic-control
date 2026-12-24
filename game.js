@@ -37,7 +37,7 @@
   let level = 1;
   let targetCars = 15;
   let elapsedTime = 0;
-  let gameState = 'playing'; // 'playing' | 'won' | 'lost'
+  let gameState = 'start'; // 'start' | 'playing' | 'won' | 'lost'
 
   // Road geometry derived from current viewport
   function getRoadLayout() {
@@ -211,12 +211,56 @@
     }
   }
 
-  function handlePointerDown(e) {
-    if (gameState !== 'playing') return;
+  function resetGame() {
+    cars.length = 0;
+    crashEffects.length = 0;
+    trafficLights.north = { state: 'green', yellowTimer: 0 };
+    trafficLights.south = { state: 'green', yellowTimer: 0 };
+    trafficLights.west = { state: 'red', yellowTimer: 0 };
+    trafficLights.east = { state: 'red', yellowTimer: 0 };
+    score = 0;
+    carsPassed = 0;
+    elapsedTime = 0;
+    spawnTimer = 0.6;
+    gameState = 'playing';
+  }
 
+  function getOverlayButtonRect() {
+    const cardW = Math.min(viewWidth - 40, 340);
+    const cardH = 200;
+    const x = (viewWidth - cardW) / 2;
+    const y = (viewHeight - cardH) / 2;
+    const btnW = 150;
+    const btnH = 40;
+    return {
+      x: (viewWidth - btnW) / 2,
+      y: y + cardH - 56,
+      w: btnW,
+      h: btnH,
+      cardX: x,
+      cardY: y,
+      cardW,
+      cardH
+    };
+  }
+
+  function handlePointerDown(e) {
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+
+    if (gameState !== 'playing') {
+      const btn = getOverlayButtonRect();
+      if (
+        x >= btn.x &&
+        x <= btn.x + btn.w &&
+        y >= btn.y &&
+        y <= btn.y + btn.h
+      ) {
+        resetGame();
+      }
+      return;
+    }
     const layout = getRoadLayout();
 
     // Generous hit area for mobile taps
@@ -496,46 +540,65 @@
   function drawOverlay() {
     if (gameState === 'playing') return;
 
+    const isStart = gameState === 'start';
     const isWin = gameState === 'won';
-    const cardW = Math.min(viewWidth - 40, 340);
-    const cardH = 160;
-    const x = (viewWidth - cardW) / 2;
-    const y = (viewHeight - cardH) / 2;
+    const btn = getOverlayButtonRect();
 
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.fillRect(0, 0, viewWidth, viewHeight);
 
     ctx.fillStyle = '#181c20';
-    ctx.strokeStyle = isWin ? '#34c759' : '#ff3b30';
+    ctx.strokeStyle = isStart ? '#457b9d' : isWin ? '#34c759' : '#ff3b30';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(x, y, cardW, cardH, 14);
+    ctx.roundRect(btn.cardX, btn.cardY, btn.cardW, btn.cardH, 14);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.fillStyle = isWin ? '#34c759' : '#ff3b30';
-    ctx.font = '700 26px system-ui, -apple-system, sans-serif';
-    ctx.fillText(isWin ? 'Level Complete!' : 'Collision!', viewWidth / 2, y + 46);
+    if (isStart) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Traffic Control', viewWidth / 2, btn.cardY + 46);
 
-    ctx.fillStyle = '#d0d7de';
-    ctx.font = '500 14px system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      isWin ? `${targetCars} cars passed safely` : 'A crash occurred at the intersection',
-      viewWidth / 2,
-      y + 84
-    );
+      ctx.fillStyle = '#d0d7de';
+      ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Tap lights to keep cars moving safely.', viewWidth / 2, btn.cardY + 86);
+      ctx.fillText(`Pass ${targetCars} cars without a collision!`, viewWidth / 2, btn.cardY + 108);
+    } else {
+      ctx.fillStyle = isWin ? '#34c759' : '#ff3b30';
+      ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+      ctx.fillText(isWin ? 'Level Complete!' : 'Collision!', viewWidth / 2, btn.cardY + 44);
 
-    ctx.fillStyle = '#9aa5b1';
-    ctx.font = '600 13px system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      `Score: ${score}  •  Time: ${formatTime(elapsedTime)}`,
-      viewWidth / 2,
-      y + 118
-    );
+      ctx.fillStyle = '#d0d7de';
+      ctx.font = '500 14px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        isWin ? `${targetCars} cars passed safely` : 'A crash occurred at the intersection',
+        viewWidth / 2,
+        btn.cardY + 80
+      );
+
+      ctx.fillStyle = '#9aa5b1';
+      ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+      ctx.fillText(
+        `Score: ${score}  •  Time: ${formatTime(elapsedTime)}`,
+        viewWidth / 2,
+        btn.cardY + 112
+      );
+    }
+
+    // Start / Restart button
+    ctx.fillStyle = isStart ? '#2a9d8f' : isWin ? '#34c759' : '#ff3b30';
+    ctx.beginPath();
+    ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 8);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isStart ? 'Start Game' : 'Restart', viewWidth / 2, btn.y + btn.h / 2);
 
     ctx.restore();
   }
