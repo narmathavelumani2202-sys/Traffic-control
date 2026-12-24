@@ -87,9 +87,14 @@ window.TC.spawnCar = function spawnCar(layout, viewWidth, viewHeight, level, clo
     crashed: false,
     age: 0,
     waitTime: 0,
+    honked: false,
     jumpedRed: false,
     urgencyLimit: type === 'ambulance' ? 10 : 0
   });
+
+  if (type === 'ambulance' && window.TC.audio) {
+    window.TC.audio.playSiren();
+  }
 };
 
 function getCarAxisPos(car) {
@@ -160,6 +165,10 @@ window.TC.updateVehicles = function updateVehicles(dt, layout, viewWidth, viewHe
       car.currentSpeed = 0;
     } else if (mustStop) {
       car.waitTime += dt;
+      if (car.waitTime >= 8 && !car.honked) {
+        car.honked = true;
+        if (window.TC.audio) window.TC.audio.playHorn();
+      }
       if (car.waitTime >= 11) {
         car.jumpedRed = true;
       }

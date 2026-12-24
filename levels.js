@@ -2,11 +2,13 @@ window.TC = window.TC || {};
 
 window.TC.state = {
   score: 0,
+  combo: 0,
   carsPassed: 0,
   level: 1,
   targetCars: window.TC.LEVEL_CONFIG[1].targetCars,
   elapsedTime: 0,
   spawnTimer: 0.6,
+  slowMoTimer: 0,
   gameState: 'start', // 'start' | 'playing' | 'won' | 'lost'
   loseReason: 'collision', // 'collision' | 'timeout'
   closedDir: null,
@@ -25,9 +27,11 @@ window.TC.startLevel = function startLevel(nextLevel) {
   if (nextLevel === 1) {
     s.score = 0;
   }
+  s.combo = 0;
   s.carsPassed = 0;
   s.elapsedTime = 0;
   s.spawnTimer = 0.6;
+  s.slowMoTimer = 0;
   s.loseReason = 'collision';
   s.closedDir = null;
   s.pendingClosedDir = null;

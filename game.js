@@ -18,6 +18,7 @@
   }
 
   function handlePointerDown(e) {
+    if (TC.audio) TC.audio.ensureContext();
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -42,9 +43,13 @@
   }
 
   function update(dt) {
-    TC.updateCrashEffects(dt);
-
     const s = TC.state;
+    const fxDt = s.slowMoTimer > 0 ? dt * 0.25 : dt;
+    if (s.slowMoTimer > 0) {
+      s.slowMoTimer = Math.max(0, s.slowMoTimer - dt);
+    }
+    TC.updateCrashEffects(fxDt);
+
     if (s.gameState !== 'playing') return;
 
     if (!TC.updateLevelTimers(dt)) return;
@@ -67,20 +72,27 @@
       s.closedDir,
       (car) => {
         s.carsPassed += 1;
+        s.combo += 1;
+        const multiplier = Math.min(4, 1 + Math.floor(s.combo / 5));
+
         if (car.type === 'ambulance') {
           if (car.age <= car.urgencyLimit) {
-            s.score += 30; // +10 base + 20 quick bonus
+            s.score += 30 * multiplier;
           } else {
-            s.score = Math.max(0, s.score - 10); // delayed penalty
+            s.combo = 0;
+            s.score = Math.max(0, s.score - 10);
           }
         } else {
-          s.score += 10;
+          s.score += 10 * multiplier;
         }
         if (s.carsPassed >= s.targetCars) {
           s.gameState = 'won';
         }
       },
       () => {
+        s.combo = 0;
+        s.slowMoTimer = 0.8;
+        if (TC.audio) TC.audio.playCrash();
         s.loseReason = 'collision';
         s.gameState = 'lost';
       }

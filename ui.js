@@ -176,8 +176,10 @@ window.TC.drawHUD = function drawHUD(ctx, viewWidth) {
     ? Math.max(0, cfg.timeLimit - s.elapsedTime)
     : s.elapsedTime;
 
+  const multiplier = Math.min(4, 1 + Math.floor(s.combo / 5));
+
   const items = [
-    { label: 'SCORE', value: String(s.score) },
+    { label: 'SCORE', value: `${s.score}${multiplier > 1 ? ` (x${multiplier})` : ''}` },
     { label: 'PASSED', value: `${s.carsPassed}/${s.targetCars}` },
     { label: 'LEVEL', value: String(s.level) },
     { label: 'TIME', value: window.TC.formatTime(displayTime) }
