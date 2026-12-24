@@ -93,6 +93,7 @@
     TC.drawLaneClosure(ctx, layout, viewWidth);
     TC.drawCars(ctx);
     TC.drawCrashEffects(ctx);
+    TC.drawNightAndRain(ctx, viewWidth, viewHeight, performance.now() / 1000);
     TC.drawTrafficLights(ctx, layout);
     TC.drawHUD(ctx, viewWidth);
     TC.drawTutorialHint(ctx, viewWidth, viewHeight);

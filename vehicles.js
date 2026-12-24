@@ -82,6 +82,7 @@ window.TC.spawnCar = function spawnCar(layout, viewWidth, viewHeight, level, clo
     length,
     width,
     speed,
+    currentSpeed: speed,
     color,
     crashed: false,
     age: 0,
@@ -146,12 +147,29 @@ window.TC.updateVehicles = function updateVehicles(dt, layout, viewWidth, viewHe
   const { cars } = window.TC;
   const margin = 60;
 
+  const isRain = window.TC.state.level === 2;
+
   for (let i = cars.length - 1; i >= 0; i--) {
     const car = cars[i];
     car.age += dt;
-    if (!shouldCarStop(car, layout)) {
-      car.x += car.vx * car.speed * dt;
-      car.y += car.vy * car.speed * dt;
+    const mustStop = shouldCarStop(car, layout);
+
+    if (car.crashed) {
+      car.currentSpeed = 0;
+    } else if (mustStop) {
+      // Rain makes cars brake more slowly
+      car.currentSpeed = isRain
+        ? Math.max(0, car.currentSpeed - 150 * dt)
+        : 0;
+    } else {
+      car.currentSpeed = isRain
+        ? Math.min(car.speed, car.currentSpeed + 180 * dt)
+        : car.speed;
+    }
+
+    if (car.currentSpeed > 0) {
+      car.x += car.vx * car.currentSpeed * dt;
+      car.y += car.vy * car.currentSpeed * dt;
 
       if (car.dir === closedDir) {
         const { cx, cy, halfRoad } = layout;
@@ -222,10 +240,29 @@ window.TC.updateCrashEffects = function updateCrashEffects(dt) {
 };
 
 window.TC.drawCars = function drawCars(ctx) {
+  const isNight = window.TC.state.level === 2;
+
   for (const car of window.TC.cars) {
     ctx.save();
     ctx.translate(car.x, car.y);
     ctx.rotate(Math.atan2(car.vy, car.vx));
+
+    // Headlight beams at night (Level 2)
+    if (isNight && !car.crashed) {
+      const beamLen = 58;
+      const beamSpread = car.width * 0.85;
+      const grad = ctx.createLinearGradient(car.length / 2, 0, car.length / 2 + beamLen, 0);
+      grad.addColorStop(0, 'rgba(255, 243, 176, 0.42)');
+      grad.addColorStop(1, 'rgba(255, 243, 176, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(car.length / 2, -car.width / 2 + 2);
+      ctx.lineTo(car.length / 2 + beamLen, -beamSpread);
+      ctx.lineTo(car.length / 2 + beamLen, beamSpread);
+      ctx.lineTo(car.length / 2, car.width / 2 - 2);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     if (car.type === 'bike') {
       ctx.fillStyle = '#1b1f24';

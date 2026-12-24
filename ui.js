@@ -129,6 +129,32 @@ window.TC.drawLaneClosure = function drawLaneClosure(ctx, layout, viewWidth) {
   }
 };
 
+window.TC.drawNightAndRain = function drawNightAndRain(ctx, viewWidth, viewHeight, time) {
+  if (window.TC.state.level !== 2) return;
+
+  ctx.save();
+
+  // Night overlay
+  ctx.fillStyle = 'rgba(8, 14, 28, 0.36)';
+  ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+  // Diagonal rain streaks
+  ctx.strokeStyle = 'rgba(180, 215, 255, 0.28)';
+  ctx.lineWidth = 1.2;
+  const dropCount = 70;
+  for (let i = 0; i < dropCount; i++) {
+    const seed = i * 97.3;
+    const x = ((seed * 13 + time * 180) % (viewWidth + 40)) - 20;
+    const y = ((seed * 29 + time * 520) % (viewHeight + 40)) - 20;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 6, y + 16);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+};
+
 window.TC.drawHUD = function drawHUD(ctx, viewWidth) {
   const s = window.TC.state;
   const pad = 12;
