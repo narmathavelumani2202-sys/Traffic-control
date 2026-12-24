@@ -27,6 +27,12 @@
 
   const DIRECTIONS = ['north', 'south', 'west', 'east'];
   const CAR_COLORS = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#e9c46a', '#a8dadc'];
+  const VEHICLE_SPECS = {
+    bike:  { length: 22, width: 10, speedMult: 1.25 },
+    car:   { length: 34, width: 18, speedMult: 1.0 },
+    truck: { length: 48, width: 20, speedMult: 0.78 },
+    bus:   { length: 54, width: 20, speedMult: 0.82 }
+  };
   const cars = [];
   const crashEffects = [];
   let spawnTimer = 0.6;
@@ -336,11 +342,20 @@
     const dir = openDirs[Math.floor(Math.random() * openDirs.length)];
     const { cx, cy, halfRoad } = getRoadLayout();
     const laneOffset = halfRoad / 2;
-    const length = 34;
-    const width = 18;
+
+    const roll = Math.random();
+    const type = roll < 0.2 ? 'bike' : roll < 0.65 ? 'car' : roll < 0.85 ? 'truck' : 'bus';
+    const spec = VEHICLE_SPECS[type];
+    const length = spec.length;
+    const width = spec.width;
+
     const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG[1];
-    const speed = cfg.minSpeed + Math.random() * (cfg.maxSpeed - cfg.minSpeed);
-    const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+    const baseSpeed = cfg.minSpeed + Math.random() * (cfg.maxSpeed - cfg.minSpeed);
+    const speed = baseSpeed * spec.speedMult;
+    const color =
+      type === 'bus'
+        ? '#f4b400'
+        : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
 
     let x, y, vx, vy;
     switch (dir) {
@@ -378,7 +393,7 @@
       }
     }
 
-    cars.push({ dir, x, y, vx, vy, length, width, speed, color, crashed: false });
+    cars.push({ type, dir, x, y, vx, vy, length, width, speed, color, crashed: false });
   }
 
   function drawCars() {
@@ -387,22 +402,78 @@
       ctx.translate(car.x, car.y);
       ctx.rotate(Math.atan2(car.vy, car.vx));
 
-      // Car body (oriented along +x)
-      ctx.fillStyle = car.color;
-      ctx.beginPath();
-      ctx.roundRect(-car.length / 2, -car.width / 2, car.length, car.width, 5);
-      ctx.fill();
+      if (car.type === 'bike') {
+        // Wheels
+        ctx.fillStyle = '#1b1f24';
+        ctx.fillRect(-car.length / 2, -2, 6, 4);
+        ctx.fillRect(car.length / 2 - 6, -2, 6, 4);
+        // Frame
+        ctx.fillStyle = car.color;
+        ctx.beginPath();
+        ctx.roundRect(-car.length / 2 + 3, -car.width / 2 + 1, car.length - 6, car.width - 2, 3);
+        ctx.fill();
+        // Rider helmet
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-1, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        // Headlight
+        ctx.fillStyle = '#fff3b0';
+        ctx.fillRect(car.length / 2 - 2, -2, 2, 4);
+      } else if (car.type === 'truck') {
+        // Cargo trailer
+        ctx.fillStyle = '#dee2e6';
+        ctx.beginPath();
+        ctx.roundRect(-car.length / 2, -car.width / 2, car.length - 14, car.width, 3);
+        ctx.fill();
+        // Cab
+        ctx.fillStyle = car.color;
+        ctx.beginPath();
+        ctx.roundRect(car.length / 2 - 13, -car.width / 2 + 1, 13, car.width - 2, 4);
+        ctx.fill();
+        // Windshield
+        ctx.fillStyle = '#1d2d44';
+        ctx.fillRect(car.length / 2 - 6, -car.width / 2 + 3, 4, car.width - 6);
+        // Headlights
+        ctx.fillStyle = '#fff3b0';
+        ctx.fillRect(car.length / 2 - 2, -car.width / 2 + 2, 2, 4);
+        ctx.fillRect(car.length / 2 - 2, car.width / 2 - 6, 2, 4);
+      } else if (car.type === 'bus') {
+        // Bus body
+        ctx.fillStyle = car.color;
+        ctx.beginPath();
+        ctx.roundRect(-car.length / 2, -car.width / 2, car.length, car.width, 5);
+        ctx.fill();
+        // Front windshield
+        ctx.fillStyle = '#1d2d44';
+        ctx.fillRect(car.length / 2 - 7, -car.width / 2 + 2, 5, car.width - 4);
+        // Roof AC unit
+        ctx.fillStyle = '#e9ecef';
+        ctx.beginPath();
+        ctx.roundRect(-6, -car.width / 2 + 4, 14, car.width - 8, 2);
+        ctx.fill();
+        // Headlights
+        ctx.fillStyle = '#fff3b0';
+        ctx.fillRect(car.length / 2 - 2, -car.width / 2 + 2, 2, 4);
+        ctx.fillRect(car.length / 2 - 2, car.width / 2 - 6, 2, 4);
+      } else {
+        // Standard car
+        ctx.fillStyle = car.color;
+        ctx.beginPath();
+        ctx.roundRect(-car.length / 2, -car.width / 2, car.length, car.width, 5);
+        ctx.fill();
 
-      // Windshield
-      ctx.fillStyle = '#1d2d44';
-      ctx.beginPath();
-      ctx.roundRect(2, -car.width / 2 + 3, 8, car.width - 6, 2);
-      ctx.fill();
+        // Windshield
+        ctx.fillStyle = '#1d2d44';
+        ctx.beginPath();
+        ctx.roundRect(2, -car.width / 2 + 3, 8, car.width - 6, 2);
+        ctx.fill();
 
-      // Headlights
-      ctx.fillStyle = '#fff3b0';
-      ctx.fillRect(car.length / 2 - 2, -car.width / 2 + 2, 2, 4);
-      ctx.fillRect(car.length / 2 - 2, car.width / 2 - 6, 2, 4);
+        // Headlights
+        ctx.fillStyle = '#fff3b0';
+        ctx.fillRect(car.length / 2 - 2, -car.width / 2 + 2, 2, 4);
+        ctx.fillRect(car.length / 2 - 2, car.width / 2 - 6, 2, 4);
+      }
 
       ctx.restore();
     }
