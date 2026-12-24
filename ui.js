@@ -284,8 +284,14 @@ window.TC.drawOverlay = function drawOverlay(ctx, viewWidth, viewHeight) {
 
     ctx.fillStyle = '#d0d7de';
     ctx.font = '500 13px system-ui, -apple-system, sans-serif';
-    ctx.fillText('Tap lights to keep cars moving safely.', viewWidth / 2, btn.cardY + 86);
-    ctx.fillText(`Pass ${s.targetCars} cars without a collision!`, viewWidth / 2, btn.cardY + 108);
+    ctx.fillText('Tap lights to keep cars moving safely.', viewWidth / 2, btn.cardY + 84);
+    ctx.fillText(`Pass ${s.targetCars} cars without a collision!`, viewWidth / 2, btn.cardY + 104);
+
+    if (s.highScore > 0) {
+      ctx.fillStyle = '#f4b400';
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Best Score: ${s.highScore}`, viewWidth / 2, btn.cardY + 126);
+    }
   } else {
     const title = isWin
       ? s.level === 1
@@ -314,7 +320,7 @@ window.TC.drawOverlay = function drawOverlay(ctx, viewWidth, viewHeight) {
     ctx.fillStyle = '#9aa5b1';
     ctx.font = '600 13px system-ui, -apple-system, sans-serif';
     ctx.fillText(
-      `Score: ${s.score}  •  Time: ${window.TC.formatTime(s.elapsedTime)}`,
+      `Score: ${s.score}  •  Best: ${s.highScore}  •  Time: ${window.TC.formatTime(s.elapsedTime)}`,
       viewWidth / 2,
       btn.cardY + 112
     );

@@ -85,6 +85,10 @@
         } else {
           s.score += 10 * multiplier;
         }
+        if (s.score > s.highScore) {
+          s.highScore = s.score;
+          localStorage.setItem('tc_high_score', String(s.highScore));
+        }
         if (s.carsPassed >= s.targetCars) {
           s.gameState = 'won';
         }

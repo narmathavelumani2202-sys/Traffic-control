@@ -2,6 +2,7 @@ window.TC = window.TC || {};
 
 window.TC.state = {
   score: 0,
+  highScore: Number(localStorage.getItem('tc_high_score')) || 0,
   combo: 0,
   carsPassed: 0,
   level: 1,

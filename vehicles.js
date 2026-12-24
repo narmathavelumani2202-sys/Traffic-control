@@ -178,6 +178,7 @@ window.TC.updateVehicles = function updateVehicles(dt, layout, viewWidth, viewHe
         : 0;
     } else {
       car.waitTime = 0;
+      car.honked = false;
       car.currentSpeed = isRain
         ? Math.min(car.speed, car.currentSpeed + 180 * dt)
         : car.speed;
