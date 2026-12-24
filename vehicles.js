@@ -86,6 +86,8 @@ window.TC.spawnCar = function spawnCar(layout, viewWidth, viewHeight, level, clo
     color,
     crashed: false,
     age: 0,
+    waitTime: 0,
+    jumpedRed: false,
     urgencyLimit: type === 'ambulance' ? 10 : 0
   });
 };
@@ -111,7 +113,7 @@ function shouldCarStop(car, layout) {
   const frontPos = myPos + car.length / 2;
 
   const lightState = window.TC.trafficLights[car.dir].state;
-  if (lightState === 'red' || lightState === 'yellow') {
+  if (!car.jumpedRed && (lightState === 'red' || lightState === 'yellow')) {
     const stopPos = getStopLineAxisPos(car.dir, layout);
     const distToStop = stopPos - frontPos;
     if (distToStop >= -2 && distToStop <= 10) {
@@ -157,11 +159,16 @@ window.TC.updateVehicles = function updateVehicles(dt, layout, viewWidth, viewHe
     if (car.crashed) {
       car.currentSpeed = 0;
     } else if (mustStop) {
+      car.waitTime += dt;
+      if (car.waitTime >= 11) {
+        car.jumpedRed = true;
+      }
       // Rain makes cars brake more slowly
       car.currentSpeed = isRain
         ? Math.max(0, car.currentSpeed - 150 * dt)
         : 0;
     } else {
+      car.waitTime = 0;
       car.currentSpeed = isRain
         ? Math.min(car.speed, car.currentSpeed + 180 * dt)
         : car.speed;
@@ -367,6 +374,21 @@ window.TC.drawCars = function drawCars(ctx) {
       ctx.fillText(isLate ? 'LATE' : `${remaining}s`, car.x, car.y - car.width / 2 - 8);
       ctx.restore();
     }
+
+    // Angry / honk / red-light jump warning
+    if (!car.crashed && !car.jumpedRed && car.waitTime >= 5) {
+      const isWarning = car.waitTime >= 8;
+      const pulse = Math.floor(car.age * 6) % 2 === 0;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = isWarning ? (pulse ? '#ff3b30' : '#ffcc00') : '#ff9f1c';
+      const label = isWarning ? 'HONK! !!' : '😠';
+      const offsetY = car.type === 'ambulance' ? 22 : 8;
+      ctx.fillText(label, car.x, car.y - car.width / 2 - offsetY);
+      ctx.restore();
+    }
   }
 };
 
@@ -411,6 +433,21 @@ window.TC.drawCrashEffects = function drawCrashEffects(ctx) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText(isLate ? 'LATE' : `${remaining}s`, car.x, car.y - car.width / 2 - 8);
+      ctx.restore();
+    }
+
+    // Angry / honk / red-light jump warning
+    if (!car.crashed && !car.jumpedRed && car.waitTime >= 5) {
+      const isWarning = car.waitTime >= 8;
+      const pulse = Math.floor(car.age * 6) % 2 === 0;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = isWarning ? (pulse ? '#ff3b30' : '#ffcc00') : '#ff9f1c';
+      const label = isWarning ? 'HONK! !!' : '😠';
+      const offsetY = car.type === 'ambulance' ? 22 : 8;
+      ctx.fillText(label, car.x, car.y - car.width / 2 - offsetY);
       ctx.restore();
     }
   }
