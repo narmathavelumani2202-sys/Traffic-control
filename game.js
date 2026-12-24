@@ -28,6 +28,7 @@
   const DIRECTIONS = ['north', 'south', 'west', 'east'];
   const CAR_COLORS = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#e9c46a', '#a8dadc'];
   const cars = [];
+  const crashEffects = [];
   let spawnTimer = 0.6;
 
   // Road geometry derived from current viewport
@@ -276,7 +277,7 @@
       }
     }
 
-    cars.push({ dir, x, y, vx, vy, length, width, speed, color });
+    cars.push({ dir, x, y, vx, vy, length, width, speed, color, crashed: false });
   }
 
   function drawCars() {
@@ -321,6 +322,10 @@
   }
 
   function shouldCarStop(car, layout) {
+    if (car.crashed) {
+      return true;
+    }
+
     const myPos = getCarAxisPos(car);
     const frontPos = myPos + car.length / 2;
 
@@ -346,6 +351,88 @@
     }
 
     return false;
+  }
+
+  function getCarBounds(car) {
+    const w = car.vx !== 0 ? car.length : car.width;
+    const h = car.vy !== 0 ? car.length : car.width;
+    const pad = 2;
+    return {
+      left: car.x - w / 2 + pad,
+      right: car.x + w / 2 - pad,
+      top: car.y - h / 2 + pad,
+      bottom: car.y + h / 2 - pad
+    };
+  }
+
+  function checkCollisions() {
+    for (let i = 0; i < cars.length; i++) {
+      const a = cars[i];
+      if (a.crashed) continue;
+      const boxA = getCarBounds(a);
+
+      for (let j = i + 1; j < cars.length; j++) {
+        const b = cars[j];
+        if (b.crashed) continue;
+
+        // Only check crossing cars (perpendicular directions)
+        const isCrossing = (a.vx !== 0 && b.vy !== 0) || (a.vy !== 0 && b.vx !== 0);
+        if (!isCrossing) continue;
+
+        const boxB = getCarBounds(b);
+        const overlaps =
+          boxA.left < boxB.right &&
+          boxA.right > boxB.left &&
+          boxA.top < boxB.bottom &&
+          boxA.bottom > boxB.top;
+
+        if (overlaps) {
+          a.crashed = true;
+          b.crashed = true;
+          crashEffects.push({
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+            age: 0,
+            duration: 1.2
+          });
+        }
+      }
+    }
+  }
+
+  function drawCrashEffects() {
+    for (const fx of crashEffects) {
+      const t = Math.min(fx.age / fx.duration, 1);
+      const alpha = 1 - t;
+      const radius = 10 + t * 28;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Outer shockwave ring
+      ctx.strokeStyle = '#ff9f1c';
+      ctx.lineWidth = 4 * (1 - t) + 1;
+      ctx.beginPath();
+      ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner starburst
+      ctx.fillStyle = '#ff3b30';
+      ctx.beginPath();
+      const spikes = 8;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? radius * 0.75 : radius * 0.35;
+        const angle = (i * Math.PI) / spikes;
+        const px = fx.x + Math.cos(angle) * r;
+        const py = fx.y + Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
   }
 
   function update(dt) {
@@ -386,11 +473,21 @@
         cars.splice(i, 1);
       }
     }
+
+    checkCollisions();
+
+    for (let i = crashEffects.length - 1; i >= 0; i--) {
+      crashEffects[i].age += dt;
+      if (crashEffects[i].age >= crashEffects[i].duration) {
+        crashEffects.splice(i, 1);
+      }
+    }
   }
 
   function render() {
     drawIntersection();
     drawCars();
+    drawCrashEffects();
     drawTrafficLights();
   }
 
