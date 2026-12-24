@@ -31,11 +31,13 @@
   const crashEffects = [];
   let spawnTimer = 0.6;
 
-  // Game HUD state
+  // Game HUD & win/lose state
   let score = 0;
   let carsPassed = 0;
   let level = 1;
+  let targetCars = 15;
   let elapsedTime = 0;
+  let gameState = 'playing'; // 'playing' | 'won' | 'lost'
 
   // Road geometry derived from current viewport
   function getRoadLayout() {
@@ -210,6 +212,8 @@
   }
 
   function handlePointerDown(e) {
+    if (gameState !== 'playing') return;
+
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -395,6 +399,7 @@
         if (overlaps) {
           a.crashed = true;
           b.crashed = true;
+          gameState = 'lost';
           crashEffects.push({
             x: (a.x + b.x) / 2,
             y: (a.y + b.y) / 2,
@@ -465,7 +470,7 @@
 
     const items = [
       { label: 'SCORE', value: String(score) },
-      { label: 'PASSED', value: String(carsPassed) },
+      { label: 'PASSED', value: `${carsPassed}/${targetCars}` },
       { label: 'LEVEL', value: String(level) },
       { label: 'TIME', value: formatTime(elapsedTime) }
     ];
@@ -488,7 +493,63 @@
     ctx.restore();
   }
 
+  function drawOverlay() {
+    if (gameState === 'playing') return;
+
+    const isWin = gameState === 'won';
+    const cardW = Math.min(viewWidth - 40, 340);
+    const cardH = 160;
+    const x = (viewWidth - cardW) / 2;
+    const y = (viewHeight - cardH) / 2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+    ctx.fillStyle = '#181c20';
+    ctx.strokeStyle = isWin ? '#34c759' : '#ff3b30';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, cardW, cardH, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = isWin ? '#34c759' : '#ff3b30';
+    ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isWin ? 'Level Complete!' : 'Collision!', viewWidth / 2, y + 46);
+
+    ctx.fillStyle = '#d0d7de';
+    ctx.font = '500 14px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      isWin ? `${targetCars} cars passed safely` : 'A crash occurred at the intersection',
+      viewWidth / 2,
+      y + 84
+    );
+
+    ctx.fillStyle = '#9aa5b1';
+    ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(
+      `Score: ${score}  •  Time: ${formatTime(elapsedTime)}`,
+      viewWidth / 2,
+      y + 118
+    );
+
+    ctx.restore();
+  }
+
   function update(dt) {
+    for (let i = crashEffects.length - 1; i >= 0; i--) {
+      crashEffects[i].age += dt;
+      if (crashEffects[i].age >= crashEffects[i].duration) {
+        crashEffects.splice(i, 1);
+      }
+    }
+
+    if (gameState !== 'playing') return;
+
     elapsedTime += dt;
     for (const dir of Object.keys(trafficLights)) {
       const light = trafficLights[dir];
@@ -527,19 +588,15 @@
         if (!car.crashed) {
           carsPassed += 1;
           score += 10;
+          if (carsPassed >= targetCars) {
+            gameState = 'won';
+          }
         }
         cars.splice(i, 1);
       }
     }
 
     checkCollisions();
-
-    for (let i = crashEffects.length - 1; i >= 0; i--) {
-      crashEffects[i].age += dt;
-      if (crashEffects[i].age >= crashEffects[i].duration) {
-        crashEffects.splice(i, 1);
-      }
-    }
   }
 
   function render() {
@@ -548,6 +605,7 @@
     drawCrashEffects();
     drawTrafficLights();
     drawHUD();
+    drawOverlay();
   }
 
   let lastTime = 0;
