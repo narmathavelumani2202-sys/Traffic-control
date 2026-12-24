@@ -17,14 +17,172 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  // Traffic light states: 'red' | 'yellow' | 'green'
+  const trafficLights = {
+    north: { state: 'green' }, // Controls southbound traffic (from top)
+    south: { state: 'green' }, // Controls northbound traffic (from bottom)
+    west: { state: 'red' },    // Controls eastbound traffic (from left)
+    east: { state: 'red' }     // Controls westbound traffic (from right)
+  };
+
+  // Road geometry derived from current viewport
+  function getRoadLayout() {
+    const cx = viewWidth / 2;
+    const cy = viewHeight / 2;
+    const minDim = Math.min(viewWidth, viewHeight);
+    const roadWidth = Math.max(96, Math.min(180, Math.round(minDim * 0.24)));
+    const halfRoad = roadWidth / 2;
+    const stopOffset = halfRoad + 14;
+
+    return { cx, cy, roadWidth, halfRoad, stopOffset };
+  }
+
+  function drawIntersection() {
+    const { cx, cy, roadWidth, halfRoad, stopOffset } = getRoadLayout();
+
+    // Grass background
+    ctx.fillStyle = '#2f5e3b';
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+    // Road shoulders / curbs
+    const curbPad = 6;
+    ctx.fillStyle = '#525b63';
+    ctx.fillRect(0, cy - halfRoad - curbPad, viewWidth, roadWidth + curbPad * 2);
+    ctx.fillRect(cx - halfRoad - curbPad, 0, roadWidth + curbPad * 2, viewHeight);
+
+    // Asphalt roads
+    ctx.fillStyle = '#333940';
+    ctx.fillRect(0, cy - halfRoad, viewWidth, roadWidth);
+    ctx.fillRect(cx - halfRoad, 0, roadWidth, viewHeight);
+
+    // Dashed center lane markings (stop before intersection box)
+    ctx.save();
+    ctx.strokeStyle = '#f2c94c';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([16, 14]);
+
+    // West arm
+    ctx.beginPath();
+    ctx.moveTo(0, cy);
+    ctx.lineTo(cx - stopOffset, cy);
+    ctx.stroke();
+
+    // East arm
+    ctx.beginPath();
+    ctx.moveTo(cx + stopOffset, cy);
+    ctx.lineTo(viewWidth, cy);
+    ctx.stroke();
+
+    // North arm
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, cy - stopOffset);
+    ctx.stroke();
+
+    // South arm
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + stopOffset);
+    ctx.lineTo(cx, viewHeight);
+    ctx.stroke();
+    ctx.restore();
+
+    // White stop lines (incoming lanes: right-hand traffic)
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'butt';
+
+    // Northbound incoming (bottom, right half)
+    ctx.beginPath();
+    ctx.moveTo(cx + 3, cy + stopOffset);
+    ctx.lineTo(cx + halfRoad - 3, cy + stopOffset);
+    ctx.stroke();
+
+    // Southbound incoming (top, left half)
+    ctx.beginPath();
+    ctx.moveTo(cx - halfRoad + 3, cy - stopOffset);
+    ctx.lineTo(cx - 3, cy - stopOffset);
+    ctx.stroke();
+
+    // Eastbound incoming (left, bottom half)
+    ctx.beginPath();
+    ctx.moveTo(cx - stopOffset, cy + 3);
+    ctx.lineTo(cx - stopOffset, cy + halfRoad - 3);
+    ctx.stroke();
+
+    // Westbound incoming (right, top half)
+    ctx.beginPath();
+    ctx.moveTo(cx + stopOffset, cy - halfRoad + 3);
+    ctx.lineTo(cx + stopOffset, cy - 3);
+    ctx.stroke();
+  }
+
+  function getLightPosition(dir, layout) {
+    const { cx, cy, halfRoad, stopOffset } = layout;
+    const offset = halfRoad + 22;
+    const armOffset = stopOffset + 10;
+
+    switch (dir) {
+      case 'north':
+        return { x: cx - offset, y: cy - armOffset };
+      case 'south':
+        return { x: cx + offset, y: cy + armOffset };
+      case 'west':
+        return { x: cx - armOffset, y: cy + offset };
+      case 'east':
+        return { x: cx + armOffset, y: cy - offset };
+    }
+  }
+
+  function drawTrafficLight(x, y, state) {
+    const w = 22;
+    const h = 54;
+    const r = 6;
+
+    // Housing
+    ctx.fillStyle = '#1b1f24';
+    ctx.strokeStyle = '#6c757d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    const lights = [
+      { key: 'red', dy: -16, on: '#ff3b30', off: '#4a1818' },
+      { key: 'yellow', dy: 0, on: '#ffcc00', off: '#4a3d12' },
+      { key: 'green', dy: 16, on: '#34c759', off: '#164222' }
+    ];
+
+    for (const light of lights) {
+      const isActive = state === light.key;
+      ctx.save();
+      if (isActive) {
+        ctx.shadowColor = light.on;
+        ctx.shadowBlur = 10;
+      }
+      ctx.fillStyle = isActive ? light.on : light.off;
+      ctx.beginPath();
+      ctx.arc(x, y + light.dy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawTrafficLights() {
+    const layout = getRoadLayout();
+    for (const dir of Object.keys(trafficLights)) {
+      const pos = getLightPosition(dir, layout);
+      drawTrafficLight(pos.x, pos.y, trafficLights[dir].state);
+    }
+  }
+
   function update(dt) {
     // Game state updates will go here
   }
 
   function render() {
-    // Clear background
-    ctx.fillStyle = '#2f5e3b';
-    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    drawIntersection();
+    drawTrafficLights();
   }
 
   let lastTime = 0;
