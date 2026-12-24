@@ -31,6 +31,12 @@
   const crashEffects = [];
   let spawnTimer = 0.6;
 
+  // Game HUD state
+  let score = 0;
+  let carsPassed = 0;
+  let level = 1;
+  let elapsedTime = 0;
+
   // Road geometry derived from current viewport
   function getRoadLayout() {
     const cx = viewWidth / 2;
@@ -435,7 +441,55 @@
     }
   }
 
+  function formatTime(seconds) {
+    const total = Math.floor(seconds);
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function drawHUD() {
+    const pad = 12;
+    const barHeight = 44;
+    const barWidth = Math.min(viewWidth - pad * 2, 520);
+    const startX = (viewWidth - barWidth) / 2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 21, 24, 0.82)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(startX, pad, barWidth, barHeight, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    const items = [
+      { label: 'SCORE', value: String(score) },
+      { label: 'PASSED', value: String(carsPassed) },
+      { label: 'LEVEL', value: String(level) },
+      { label: 'TIME', value: formatTime(elapsedTime) }
+    ];
+
+    const colWidth = barWidth / items.length;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    items.forEach((item, idx) => {
+      const cx = startX + colWidth * (idx + 0.5);
+      ctx.fillStyle = '#9aa5b1';
+      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      ctx.fillText(item.label, cx, pad + 14);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+      ctx.fillText(item.value, cx, pad + 30);
+    });
+
+    ctx.restore();
+  }
+
   function update(dt) {
+    elapsedTime += dt;
     for (const dir of Object.keys(trafficLights)) {
       const light = trafficLights[dir];
       if (light.state === 'yellow') {
@@ -470,6 +524,10 @@
         car.y < -margin ||
         car.y > viewHeight + margin
       ) {
+        if (!car.crashed) {
+          carsPassed += 1;
+          score += 10;
+        }
         cars.splice(i, 1);
       }
     }
@@ -489,6 +547,7 @@
     drawCars();
     drawCrashEffects();
     drawTrafficLights();
+    drawHUD();
   }
 
   let lastTime = 0;
