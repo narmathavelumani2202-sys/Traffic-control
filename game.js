@@ -31,11 +31,21 @@
   const crashEffects = [];
   let spawnTimer = 0.6;
 
+  const LEVEL_CONFIG = {
+    1: {
+      targetCars: 10,
+      minSpeed: 85,
+      maxSpeed: 105,
+      minSpawnInterval: 1.8,
+      maxSpawnInterval: 2.8
+    }
+  };
+
   // Game HUD & win/lose state
   let score = 0;
   let carsPassed = 0;
   let level = 1;
-  let targetCars = 15;
+  let targetCars = LEVEL_CONFIG[1].targetCars;
   let elapsedTime = 0;
   let gameState = 'start'; // 'start' | 'playing' | 'won' | 'lost'
 
@@ -292,7 +302,8 @@
     const laneOffset = halfRoad / 2;
     const length = 34;
     const width = 18;
-    const speed = 115 + Math.random() * 25;
+    const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG[1];
+    const speed = cfg.minSpeed + Math.random() * (cfg.maxSpeed - cfg.minSpeed);
     const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
 
     let x, y, vx, vy;
@@ -537,6 +548,37 @@
     ctx.restore();
   }
 
+  function drawTutorialHint() {
+    if (gameState !== 'playing' || level !== 1 || elapsedTime > 12) return;
+
+    const hint =
+      elapsedTime < 6
+        ? 'Tip: Tap any traffic light to switch Red / Green'
+        : 'Tip: Stop crossing traffic before it enters the intersection';
+
+    const pad = 12;
+    const boxW = Math.min(viewWidth - pad * 2, 420);
+    const boxH = 34;
+    const x = (viewWidth - boxW) / 2;
+    const y = viewHeight - boxH - 16;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 21, 24, 0.78)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e6edf3';
+    ctx.font = '500 13px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hint, viewWidth / 2, y + boxH / 2);
+    ctx.restore();
+  }
+
   function drawOverlay() {
     if (gameState === 'playing') return;
 
@@ -629,7 +671,8 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnCar();
-      spawnTimer = 1.0 + Math.random() * 0.9;
+      const cfg = LEVEL_CONFIG[level] || LEVEL_CONFIG[1];
+      spawnTimer = cfg.minSpawnInterval + Math.random() * (cfg.maxSpawnInterval - cfg.minSpawnInterval);
     }
 
     // Move cars and remove off-screen ones
@@ -668,6 +711,7 @@
     drawCrashEffects();
     drawTrafficLights();
     drawHUD();
+    drawTutorialHint();
     drawOverlay();
   }
 
