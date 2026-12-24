@@ -13,7 +13,16 @@ window.TC.spawnCar = function spawnCar(layout, viewWidth, viewHeight, level, clo
   const laneOffset = halfRoad / 2;
 
   const roll = Math.random();
-  const type = roll < 0.2 ? 'bike' : roll < 0.65 ? 'car' : roll < 0.85 ? 'truck' : 'bus';
+  const type =
+    roll < 0.1
+      ? 'ambulance'
+      : roll < 0.28
+        ? 'bike'
+        : roll < 0.68
+          ? 'car'
+          : roll < 0.85
+            ? 'truck'
+            : 'bus';
   const spec = VEHICLE_SPECS[type];
   const length = spec.length;
   const width = spec.width;
@@ -22,9 +31,11 @@ window.TC.spawnCar = function spawnCar(layout, viewWidth, viewHeight, level, clo
   const baseSpeed = cfg.minSpeed + Math.random() * (cfg.maxSpeed - cfg.minSpeed);
   const speed = baseSpeed * spec.speedMult;
   const color =
-    type === 'bus'
-      ? '#f4b400'
-      : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+    type === 'ambulance'
+      ? '#ffffff'
+      : type === 'bus'
+        ? '#f4b400'
+        : CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
 
   let x, y, vx, vy;
   switch (dir) {
@@ -61,7 +72,21 @@ window.TC.spawnCar = function spawnCar(layout, viewWidth, viewHeight, level, clo
     }
   }
 
-  cars.push({ type, dir, x, y, vx, vy, length, width, speed, color, crashed: false });
+  cars.push({
+    type,
+    dir,
+    x,
+    y,
+    vx,
+    vy,
+    length,
+    width,
+    speed,
+    color,
+    crashed: false,
+    age: 0,
+    urgencyLimit: type === 'ambulance' ? 10 : 0
+  });
 };
 
 function getCarAxisPos(car) {
@@ -123,6 +148,7 @@ window.TC.updateVehicles = function updateVehicles(dt, layout, viewWidth, viewHe
 
   for (let i = cars.length - 1; i >= 0; i--) {
     const car = cars[i];
+    car.age += dt;
     if (!shouldCarStop(car, layout)) {
       car.x += car.vx * car.speed * dt;
       car.y += car.vy * car.speed * dt;
@@ -145,7 +171,7 @@ window.TC.updateVehicles = function updateVehicles(dt, layout, viewWidth, viewHe
       car.y > viewHeight + margin
     ) {
       if (!car.crashed) {
-        onCarPassed();
+        onCarPassed(car);
       }
       cars.splice(i, 1);
     }
@@ -243,6 +269,39 @@ window.TC.drawCars = function drawCars(ctx) {
       ctx.fillStyle = '#fff3b0';
       ctx.fillRect(car.length / 2 - 2, -car.width / 2 + 2, 2, 4);
       ctx.fillRect(car.length / 2 - 2, car.width / 2 - 6, 2, 4);
+    } else if (car.type === 'ambulance') {
+      // White ambulance body
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(-car.length / 2, -car.width / 2, car.length, car.width, 5);
+      ctx.fill();
+
+      // Red cross on roof
+      ctx.fillStyle = '#e63946';
+      ctx.fillRect(-10, -2, 8, 4);
+      ctx.fillRect(-8, -4, 4, 8);
+
+      // Windshield
+      ctx.fillStyle = '#1d2d44';
+      ctx.beginPath();
+      ctx.roundRect(4, -car.width / 2 + 3, 7, car.width - 6, 2);
+      ctx.fill();
+
+      // Flashing red/blue roof lights
+      const flashRed = Math.floor(car.age * 5) % 2 === 0;
+      ctx.fillStyle = flashRed ? '#ff3b30' : '#007aff';
+      ctx.beginPath();
+      ctx.arc(0, -4, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = flashRed ? '#007aff' : '#ff3b30';
+      ctx.beginPath();
+      ctx.arc(0, 4, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Headlights
+      ctx.fillStyle = '#fff3b0';
+      ctx.fillRect(car.length / 2 - 2, -car.width / 2 + 2, 2, 4);
+      ctx.fillRect(car.length / 2 - 2, car.width / 2 - 6, 2, 4);
     } else {
       ctx.fillStyle = car.color;
       ctx.beginPath();
@@ -258,6 +317,19 @@ window.TC.drawCars = function drawCars(ctx) {
     }
 
     ctx.restore();
+
+    // Ambulance timer badge
+    if (car.type === 'ambulance' && !car.crashed) {
+      const remaining = Math.ceil(car.urgencyLimit - car.age);
+      const isLate = remaining <= 0;
+      ctx.save();
+      ctx.fillStyle = isLate ? '#ff3b30' : remaining <= 3 ? '#ffcc00' : '#34c759';
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(isLate ? 'LATE' : `${remaining}s`, car.x, car.y - car.width / 2 - 8);
+      ctx.restore();
+    }
   }
 };
 
@@ -291,5 +363,18 @@ window.TC.drawCrashEffects = function drawCrashEffects(ctx) {
     ctx.fill();
 
     ctx.restore();
+
+    // Ambulance timer badge
+    if (car.type === 'ambulance' && !car.crashed) {
+      const remaining = Math.ceil(car.urgencyLimit - car.age);
+      const isLate = remaining <= 0;
+      ctx.save();
+      ctx.fillStyle = isLate ? '#ff3b30' : remaining <= 3 ? '#ffcc00' : '#34c759';
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(isLate ? 'LATE' : `${remaining}s`, car.x, car.y - car.width / 2 - 8);
+      ctx.restore();
+    }
   }
 };

@@ -4,10 +4,11 @@ window.TC.DIRECTIONS = ['north', 'south', 'west', 'east'];
 window.TC.CAR_COLORS = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#e9c46a', '#a8dadc'];
 
 window.TC.VEHICLE_SPECS = {
-  bike:  { length: 22, width: 10, speedMult: 1.25 },
-  car:   { length: 34, width: 18, speedMult: 1.0 },
-  truck: { length: 48, width: 20, speedMult: 0.78 },
-  bus:   { length: 54, width: 20, speedMult: 0.82 }
+  bike:      { length: 22, width: 10, speedMult: 1.25 },
+  car:       { length: 34, width: 18, speedMult: 1.0 },
+  truck:     { length: 48, width: 20, speedMult: 0.78 },
+  bus:       { length: 54, width: 20, speedMult: 0.82 },
+  ambulance: { length: 40, width: 19, speedMult: 1.35 }
 };
 
 window.TC.LEVEL_CONFIG = {

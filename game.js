@@ -65,9 +65,17 @@
       viewWidth,
       viewHeight,
       s.closedDir,
-      () => {
+      (car) => {
         s.carsPassed += 1;
-        s.score += 10;
+        if (car.type === 'ambulance') {
+          if (car.age <= car.urgencyLimit) {
+            s.score += 30; // +10 base + 20 quick bonus
+          } else {
+            s.score = Math.max(0, s.score - 10); // delayed penalty
+          }
+        } else {
+          s.score += 10;
+        }
         if (s.carsPassed >= s.targetCars) {
           s.gameState = 'won';
         }
